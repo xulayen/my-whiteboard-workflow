@@ -1,7 +1,4 @@
-# 引擎（setup 时从 GitHub 拉取，不进 skill 包）
-# 约 16MB / 38 万个文件（three.js 展开），打进来会让分发极重。
-# 见 vendor/ATTRIBUTION.md
-engine/
+# 引擎源码纳入版本管理，本地补丁随仓库备份；上游拉取缓存与依赖仍忽略
 .engine-fetch/
 
 # 依赖（setup 时 npm install，约 130MB）
