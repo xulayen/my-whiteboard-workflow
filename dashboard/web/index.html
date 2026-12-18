@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>白板视频工作台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">W</span><div><b>白板视频工作台</b><small>Storyboard → Render</small></div></div>
+      <button class="primary full" id="newProject">＋ 文案生成项目</button>
+      <button class="ghost full sidebar-refresh" id="refreshProjects">刷新项目</button>
+      <div id="projectList" class="project-list"></div>
+      <div class="sidebar-note">本地运行 · 仅监听 127.0.0.1</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><h1 id="projectTitle">选择一个项目</h1><p id="projectMeta">加载项目后即可查看完整制作流程</p></div>
+        <div class="top-actions"><span id="saveState" class="save-state">未修改</span><button id="refreshProject" class="ghost">刷新数据</button></div>
+      </header>
+
+      <section class="pipeline" id="pipeline">
+        <button data-tab="storyboard"><span>1</span>分镜</button>
+        <button data-tab="script"><span>2</span>口播</button>
+        <button data-action="voice"><span>3</span>配音</button>
+        <button data-action="check"><span>4</span>质检</button>
+        <button data-tab="repair"><span>5</span>修复</button>
+        <button data-tab="render"><span>6</span>渲染</button>
+      </section>
+
+      <nav class="tabs">
+        <button class="active" data-tab="overview">总览</button>
+        <button data-tab="storyboard">分镜编辑</button>
+        <button data-tab="script">口播脚本</button>
+        <button data-tab="repair">页面微调</button>
+        <button data-tab="quality">质检报告</button>
+        <button data-tab="render">渲染输出</button>
+      </nav>
+
+      <div class="content">
+        <section class="panel active" data-panel="overview">
+          <div class="stats" id="stats"></div>
+          <div class="grid two">
+            <article class="card"><div class="card-head"><h2>制作状态</h2><button class="ghost small" data-action="check">重新质检</button></div><div id="workflowStatus"></div></article>
+            <article class="card"><div class="card-head"><h2>最近成片</h2></div><div id="latestVideo"></div></article>
+          </div>
+          <article class="card"><div class="card-head"><h2>分镜一览</h2><button class="primary small" data-tab="storyboard">编辑分镜</button></div><div id="storyCards" class="story-cards"></div></article>
+        </section>
+
+        <section class="panel" data-panel="storyboard">
+          <div class="split editor-layout">
+            <article class="card"><div class="card-head"><h2>结构化预览</h2><span class="hint">每页一观点</span></div><div id="storyPreview" class="story-preview"></div></article>
+            <article class="card editor-card"><div class="card-head"><h2>storyboard.json</h2><button id="saveStoryboard" class="primary small">保存分镜</button></div><textarea id="storyboardEditor" spellcheck="false"></textarea><div id="storyboardError" class="error-line"></div></article>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="script">
+          <article class="card editor-card tall"><div class="card-head"><h2>script.js · 口播与 cue</h2><button id="saveScript" class="primary small">保存口播</button></div><textarea id="scriptEditor" spellcheck="false"></textarea></article>
+        </section>
+
+        <section class="panel" data-panel="repair">
+          <div class="repair-toolbar">
+            <label>当前页面 <select id="pageSelect"></select></label>
+            <button id="savePage" class="primary">保存微调</button>
+            <button id="checkPage" class="ghost">检查当前页</button>
+          </div>
+          <div class="split repair-layout">
+            <article class="card editor-card tall"><div class="card-head"><h2 id="pageEditorTitle">页面代码</h2><span class="hint">禁止 Math.random / Date.now / CSS transition</span></div><textarea id="pageEditor" spellcheck="false"></textarea></article>
+            <article class="card"><div class="card-head"><h2>页面拼图</h2><button id="openQuality" class="ghost small">查看全部</button></div><div id="pageSnapshot" class="snapshot empty">质检后显示拼图</div><div id="pageIssues" class="issue-list"></div></article>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="quality">
+          <div class="card-head standalone"><div><h2>质检报告</h2><p id="qualitySummary"></p></div><div class="button-row quality-actions"><button class="ghost" id="repairAll">一键修复全部</button><button class="primary" data-action="check">运行完整质检</button></div></div>
+          <div id="repairResult" class="repair-result"></div>
+          <div id="issues" class="issues"></div>
+          <div id="snapshots" class="snapshots"></div>
+        </section>
+
+        <section class="panel" data-panel="render">
+          <div class="grid two">
+            <article class="card"><h2>渲染设置</h2><div class="form-grid">
+              <label>帧率<select id="fps"><option>24</option><option>25</option><option selected>30</option><option>60</option></select></label>
+              <label>浏览器并发<input id="workers" type="number" min="1" max="12" value="2"></label>
+              <label class="check"><input id="skipSubs" type="checkbox">跳过字幕烧录</label>
+            </div><div class="button-row"><button class="ghost" data-action="preview">生成快速粗片</button><button class="primary" data-action="render">渲染正式版</button></div></article>
+            <article class="card"><h2>配音设置</h2><div class="form-grid">
+              <label>后端<select id="backend"><option value="edge">Edge（免费）</option><option value="apiz">APIZ</option></select></label>
+              <label>声音<input id="voice" placeholder="留空使用默认声音"></label>
+              <label>语速<input id="speed" type="number" step="0.05" value="1.0"></label>
+            </div><button class="primary" data-action="voice">生成/更新配音</button></article>
+          </div>
+          <article class="card"><div class="card-head"><h2>输出文件</h2><button id="refreshOutputs" class="ghost small">刷新</button></div><div id="outputs" class="outputs"></div></article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <aside class="task-drawer" id="taskDrawer">
+    <div class="task-head"><div><b id="taskName">后台任务</b><small id="taskStatus">等待运行</small></div><button id="toggleTask" class="ghost small">收起</button></div>
+    <div class="progress"><i id="progressBar"></i></div>
+    <pre id="taskLog">尚未运行任务。</pre>
+  </aside>
+  <div id="toast" class="toast"></div>
+  <dialog id="newProjectDialog">
+    <form id="newProjectForm" method="dialog">
+      <div class="dialog-head"><div><h2>从文案生成分镜项目</h2><p>先生成可编辑初稿，确认分镜后再配音和渲染。</p></div><button type="button" class="ghost" id="closeNewProject">关闭</button></div>
+      <div class="new-grid">
+        <label>项目目录名<input name="name" required placeholder="002-my-topic"></label>
+        <label>视频标题<input name="title" required placeholder="为什么时间总是不够用"></label>
+        <label>目标时长（秒）<input name="duration" type="number" min="15" max="600" value="60"></label>
+        <label>画面风格<select name="style"><option value="whiteboard">白板</option><option value="chalkboard">黑板</option><option value="study">书卷</option><option value="warm-story">暖色插画</option><option value="tech-dark">科技深色</option></select></label>
+        <label class="check"><input name="portrait" type="checkbox">竖屏 1080×1920</label>
+      </div>
+      <label class="source-label">原始文案<textarea name="source" required minlength="20" placeholder="把需要讲解的完整文案粘贴到这里……"></textarea></label>
+      <div class="dialog-actions"><span id="generateHint">系统会按每页 2–3 句生成分镜和页面初稿。</span><button class="primary" id="generateProject" type="submit">生成项目</button></div>
+    </form>
+  </dialog>
+  <script src="/static/app.js"></script>
+</body>
+</html>
