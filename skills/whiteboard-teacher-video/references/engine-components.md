@@ -52,6 +52,9 @@
 | `P.line(x1,y1,x2,y2,o)` | 直线 |
 | `P.path(d, o)` | 自定义路径 |
 | `P.curve(pts, o)` | 平滑曲线 |
+| `P.polygon(pts, o)` | 闭合多边形，顶点 `[[x,y],…]` |
+| `P.linearPath(pts, o)` | 开放折线，不过渡平滑 |
+| `P.arc(cx,cy,w,h,start,end,closed,o)` | 弧/扇形（弧度；`closed=true` 填扇形） |
 | `P.arrow(x1,y1,x2,y2,o)` | 带箭头线段（`o.bend` 弯度、`o.head` 箭头大小、`o.dashed`） |
 | `P.dashify(hnd)` | 把已画线条改成虚线 |
 | `P.ring(cx,cy,w,h,o)` | 双线圆环 |

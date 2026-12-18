@@ -88,9 +88,30 @@ P.text('这是一段文字', { x: 960 - w/2, y: 500, size: 48 });   // 手动居
 P.box(x,y,w,h, { fill, color, r, sw, dur, texture:false })
 P.rect(x,y,w,h, o)   P.circle(cx,cy,diameter, o)   P.ellipse(cx,cy,w,h, o)
 P.line(x1,y1,x2,y2, o)   P.path(d, o)   P.curve([[x,y],...], o)
+P.polygon(pts, o)    // 闭合多边形，顶点 [[x,y],…]
+P.linearPath(pts, o)  // 开放折线，不过渡平滑
+P.arc(cx,cy,w,h,start,end,closed, o)  // 弧/扇形；角度弧度，closed=true 填扇形
 P.arrow(x1,y1,x2,y2, { bend, head, dashed, color, sw })
 ```
 所有形状默认**一笔一笔描出来**（rough.js 手绘感）。`fill` 填色，`texture:false` 关掉斜线填充。
+
+### Rough.js 选项（全量透传，未阉割）
+
+页面别名与 Rough 原生选项的对应：
+
+| 页面写法 | Rough 原生 | 说明 |
+|---|---|---|
+| `rough` | `roughness` | 线条粗糙程度，0 = 机械直线 |
+| `bow` | `bowing` | 顶点弯折幅度，0 = 直连 |
+| `sw` | `strokeWidth` | 描边粗细 |
+| `gap` | `hachureGap` | 斜线填充间距 |
+| `fw` | `fillWeight` | 填充线粗细 |
+| `angle` | `hachureAngle` | 斜线角度（度） |
+| `single` | `disableMultiStroke` | 关闭第二道复描 |
+
+`fillStyle` 支持全部 7 种填充：`hachure`（斜线）· `solid`（纯色）· `zigzag`（锯齿）· `cross-hatch`（交叉线）· `dots`（圆点）· `dashed`（虚线填充）· `zigzag-line`（锯齿线）。
+
+还可直接透传底层选项：`maxRandomnessOffset`、`curveTightness`、`curveFitting`、`dashOffset`、`dashGap`、`zigzagOffset`、`disableMultiStrokeFill`、`fillShapeRoughnessGain`、`strokeLineDash`（数组 `[间隔, 留白]`）、`strokeLineDashOffset`、`fillLineDash`、`fillLineDashOffset`、`simplification`（路径简化 0–1）、`curveStepCount`、`seed`、`fixedDecimalPlaceDigits`。不传就走 Rough 自带默认值。
 
 ## 强调（不靠特效靠笔法）
 
@@ -123,18 +144,23 @@ P.liveRough((lt, R) => [R.box(...), R.circle(...), R.line(...)])
 每帧重画的草图，种子固定所以**不会抖**。适合：生长的柱、变粗的线、行驶的火车、旋转的齿轮。
 `k = PV.K(lt, at, dur, ease)` 拿 0→1 的缓动进度，`clamp(lt - at)` 拿 0→1 线性进度。
 
-### ★ R 只有 4 个方法，且直接返回 options
+### ★ R 方法与 P 同名同参，直接返回 options
 
-**实测踩过**：`R.rect(...)` 不存在——`rect` 是 `P` 上的方法，`R` 上没有。
+`liveRough` 回调拿到的 `rough`（旧称 `R`）和 `P` 用同一套原语，种子固定所以每帧不抖：
 
 ```js
-// ✅ R 上只有这四个（见 engine/runtime/live.js:82）
+// ✅ R 上的方法（见 engine/runtime/live.js）
 R.box(x, y, w, h, o)          // 圆角矩形
+R.rect(x, y, w, h, o)         // 直角矩形
 R.circle(cx, cy, d, o)        // d 是直径
+R.ellipse(cx, cy, w, h, o)
 R.line(x1, y1, x2, y2, o)
 R.path(d, o)                  // SVG path 字符串
+R.curve(pts, o)               // 平滑曲线
+R.polygon(pts, o)             // 闭合多边形
+R.linearPath(pts, o)           // 开放折线
+R.arc(cx, cy, w, h, start, end, closed, o)
 
-// ❌ 不存在：R.rect / R.ellipse / R.arc
 // ❌ 不是对象：R.box(...).options 是 undefined，它本身就返回 options
 const it = { ...R.box(...).options }   // ✗ 错
 const it = R.box(1, 2, 3, 4, { color: 'ink' })   // ✓ 对
@@ -261,7 +287,7 @@ P.mark(1070, 452, 380, 40, { at: t2 });     // 高 40，位置在字的基线以
 |---|---|---|
 | **文字位置整体偏移** | 没给 `w`，`align` 默认 `'l'`，`x` 是**左边缘**不是中心 | 居中必须 `w` + `align:'c'`（见上） |
 | **控制台刷 `Expected number "MNaN…"`** | ① 变量遮蔽：liveRough 回调参数叫 `R` ② `check`/`cross` 把配置对象当尺寸传 | 见上面两条 |
-| **`R.rect is not a function`** | `R` 只有 box/circle/line/path | 换 `R.box` |
+| **`R.xxx is not a function`** | `R` 上没有这个原语（清单见上） | 换同名存在的原语，或改用 `P.` 一次性画 |
 | **`R.box(...).options` undefined** | R 直接返回 options，不是对象 | 直接用返回值 |
 | **画面每帧都在抖** | 用了 `Math.random()` | 改 `PV.rng(seed)` |
 | **渲染两次结果不同** | 同上，或用了 `Date.now()` | 全部去掉，只用 `P.c*()` 给的时间 |
