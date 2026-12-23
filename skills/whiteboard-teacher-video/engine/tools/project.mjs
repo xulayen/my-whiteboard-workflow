@@ -1,7 +1,7 @@
-// Creating and linking video projects. A project reaches the engine through two directory links that Studio maintains:
-//   engine/          → this package (runtime, styles, lib, tools)
-//   engine_modules/  → the node_modules directory that holds the engine's browser libraries and fonts
-// Links are junctions on Windows (no admin rights needed) and symlinks elsewhere; both work for file:// and HTTP.
+// Creating video projects. A project holds only what is its own (script, pages, assets): it does NOT carry the engine.
+// The tools open it over a loopback HTTP root (engine/tools/lib.mjs) where /engine and /engine_modules resolve into this
+// package, so the skill keeps the only copy of the engine. linkProject() stays only for older projects that still expect
+// the two directory links (engine/, engine_modules/) beside their index.html.
 import fs from 'fs';
 import { fileURLToPath } from 'node:url';
 import path from 'path';
@@ -33,7 +33,7 @@ function link(target, at) {
   fs.symlinkSync(target, at, process.platform === 'win32' ? 'junction' : 'dir');
 }
 
-/** (Re)create the engine links inside a project directory; safe to call on every open (the engine may have moved). */
+/** Legacy: (re)create the engine links inside a project directory. New projects are served over HTTP and need none. */
 export function linkProject(dir) {
   link(ENGINE_DIR, path.join(dir, 'engine'));
   link(engineModulesDir(), path.join(dir, 'engine_modules'));
@@ -54,6 +54,5 @@ export function createProject(dir, { title, style = 'study', lang = 'zh', portra
     for (const [k, v] of Object.entries(words)) src = src.replaceAll(k, v);
     fs.writeFileSync(path.join(dir, f), src.replaceAll('__TITLE__', title || untitled).replace("  const META = {", `  const META = {\n    style: '${style}',${portrait ? '\n    portrait: true,' : ''}`));
   }
-  fs.writeFileSync(path.join(dir, '.gitignore'), 'engine\nengine_modules\nout/\n.studio/\n');
-  linkProject(dir);
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'out/\n.studio/\n');
 }

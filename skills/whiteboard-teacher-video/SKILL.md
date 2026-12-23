@@ -27,6 +27,41 @@ description_en: Turn a script into a whiteboard-style explainer video where ever
 
 **红线：页面代码禁止 `Math.random()` / `Date.now()` / CSS transition / rAF。** 随机必须走 `PV.rng(seed)`，时间一律用 `P.c(i)` / `P.cw(i,'词')`。破坏这条，上面四个能力全部失效。
 
+## 目录结构：引擎只有一份，项目里没有引擎
+
+**引擎只存在一处**：`skills/whiteboard-teacher-video/engine`（连同它旁边的 `node_modules`）。项目目录只放自己的东西：
+
+```
+skills/whiteboard-teacher-video/         ← 引擎唯一实体
+├── engine/                               runtime / styles / lib / tools
+├── node_modules/                         浏览器依赖（rough.js、字体）
+└── scripts/                              ftnew / ftvoice / ftcheck / ftrender / ftserve
+
+012-资本与商业/空壳公司/                  ← 故事目录只装它自己
+├── index.html                            引用 /engine/boot.js（根路径，不是相对路径）
+├── script.js                             口播
+├── pages/p01.js …                        画面代码
+└── out/                                  截图、成片
+```
+
+`index.html` 固定两行：
+
+```html
+<meta name="engine-modules" content="/engine_modules/">
+<script src="/engine/boot.js"></script>
+```
+
+工具（`ftcheck` / `ftrender` / `ftsnap` / `ftsubs`）打开项目时，会在 `127.0.0.1` 起一个本地 http 根：`/` 指项目、`/engine` 与 `/engine_modules` 指 skill，所以**项目里不需要、也不要建 `engine` / `engine_modules` 链接**（`ftnew.py` 已不再建）。
+
+| 想做的事 | 怎么做 |
+|---|---|
+| 看画面 | `python scripts/ftserve.py <项目>`（起服务并开浏览器） |
+| 截图 / 质检 | `python scripts/ftcheck.py <项目>` |
+| 出片 | `python scripts/ftrender.py <项目>` |
+| 双击 `index.html` | **不行**：file:// 下 `/engine/boot.js` 没有根，页面是白的。用上面三个命令 |
+
+老项目若还留着 `engine` / `engine_modules` 两个 junction（工具会自动检测 `engine/boot.js` 并改走 file:// 兼容分支），迁移只需删链接 + 把 `index.html` 两行改成根路径；删链接要用 `cmd /c rmdir "<项目>/engine"`，**不要**用会跟随链接的递归删除。
+
 ## 工作流（照着走，不要跳步）
 
 ```
@@ -221,6 +256,7 @@ P.liveRough((lt, rough) => [rough.box(x, y, w, h, { color: 'ink' })]);  // ✓
 | `script.js` 字段不清 | `references/script-format.md` |
 | 配音报错 / 想换 TTS | `references/tts-backends.md`（edge 已改走新域名，含回退说明） |
 | 看不懂引擎报错 | `references/troubleshooting.md`（按症状索引） |
+| 想在浏览器里看画面 | `python scripts/ftserve.py <项目>`（起本地服务，引擎由服务注入） |
 
 ## 首次使用
 

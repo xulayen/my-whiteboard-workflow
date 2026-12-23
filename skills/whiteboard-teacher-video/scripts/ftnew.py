@@ -1,18 +1,16 @@
-"""新建项目：铺骨架 + 建 engine 链接。
+"""新建项目：铺骨架（不建 engine 链接）。
 
 用法
 ----
   python ftnew.py <项目目录> --title "相对论入门" [--style whiteboard]
                     [--portrait] [--duration 90]
 
-实测坑：examples 目录的 .gitignore 排除了 engine 链接，所以首次必须调 linkProject，
-否则后面所有 engine/tools 都会报 "no script.js / 找不到引擎"。
+项目目录只放自己的东西：script.js、pages/、素材、out/。引擎不落到项目里 —— 工具（ftcheck / ftrender /
+ftsnap / ftsubs …）打开项目时会起一个本地 http 根，把 /engine 与 /engine_modules 指向 skill 里唯一的那份引擎。
 
-⚠ 关于 linkProject 建的这条 junction（<项目>/engine → skill/engine）——踩过，务必记住：
-  · 项目目录**不能建在 skill 目录里面**，否则 engine 成了自己的后代 → 遍历时无限递归。
-  · 删项目目录时别用会跟随 junction 的递归删除（MSYS 的 rm -rf 就会跟），
-    否则会顺着链接把 skill/engine 连带删掉，再往外还可能删到 skill 之外的源码。
-    正确做法：先删掉 <项目>/engine 这个链接本身，再删项目目录。
+项目里现在不该再出现 engine / engine_modules。若遇到老项目还留着 junction：工具会自动走 file:// 兼容分支，
+删掉链接即自动切到 http 分支；删链接只能用 `cmd /c rmdir "<项目>/engine"`，不要用会跟随链接的递归删除。
+项目目录也不能建在 skill 目录里面（省得遍历时绕回引擎自身）。
 """
 
 from __future__ import annotations
@@ -51,12 +49,10 @@ def main() -> int:
 
     project = Path(args.project).resolve()
 
-    # linkProject 会在项目里建 <项目>/engine → skill/engine 的 junction。
-    # 项目若在 skill 内部，engine 就成了自己的后代 → 遍历/删除时无限递归。
+    # 项目目录不能落在 skill 目录里：遍历、打包、清理时容易绕回引擎自身。
     if project == SKILL or SKILL in project.parents:
         raise SkillError(
             f"项目目录不能建在 skill 目录里：{project}\n"
-            f"  linkProject 会让 <项目>/engine 指回 {SKILL / 'engine'}，形成目录环。\n"
             f"  请换到 skill 之外的路径，例如 D:/films/<片名>"
         )
 
@@ -77,9 +73,6 @@ def main() -> int:
                 for f in src.glob("*.js"):
                     f.rename(dst / f.name)
         print(f"✓ 骨架已铺：{project}")
-
-    # 确保链接在（幂等，Windows 走 junction 免管理员权限）
-    engine_call("linkProject", [win(project)])
 
     # 写一份可用的 script.js 骨架（口播待填）
     sp = project / "script.js"

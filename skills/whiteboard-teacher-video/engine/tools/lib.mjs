@@ -1,5 +1,6 @@
 // Shared by every tool: the episode dir is the current working directory (run tools from inside an episode).
 import fs from 'fs';
+import http from 'http';
 import { fileURLToPath } from 'node:url';
 import path from 'path';
 import vm from 'vm';
@@ -39,7 +40,42 @@ export const SIZE = { width: STAGE.w, height: STAGE.h };
 /** where the pages drawn now are: pages-portrait/ for a landscape film's portrait twin, else pages/ */
 export const PAGES_DIR = TWIN ? 'pages-portrait' : 'pages';
 
+/** An episode that still carries the engine as a junction (engine/boot.js inside it) is opened over file://, exactly as
+ *  before. An episode that carries nothing but its own pages and assets is served from a loopback http root, where
+ *  /engine and /engine_modules point into this skill — so one story folder never needs its own copy of the engine. */
+export const LEGACY_ENGINE = fs.existsSync(path.join(EP, 'engine', 'boot.js'));
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.map': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm',
+};
+
+/** Serves the episode at `/` and the skill's own engine at `/engine` + `/engine_modules` (random port, loopback only). */
+export function serveStage() {
+  const mounts = [
+    ['/engine_modules/', path.resolve(KIT, '..', 'node_modules')],
+    ['/engine/', KIT],
+  ];
+  const server = http.createServer((req, res) => {
+    try {
+      const pathname = decodeURIComponent((req.url || '/').split('?')[0]);
+      let root = EP, rel = pathname;
+      for (const [prefix, dir] of mounts) if (pathname.startsWith(prefix)) { root = dir; rel = pathname.slice(prefix.length); }
+      const file = path.resolve(root, '.' + path.posix.normalize('/' + rel));
+      if (!file.startsWith(path.resolve(root))) { res.writeHead(403); res.end(); return; }
+      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' });
+      fs.createReadStream(file).pipe(res);
+    } catch (e) { res.writeHead(500); res.end(String((e && e.message) || e)); }
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+}
+
 export const pageUrl = (query) => 'file://' + path.join(EP, 'index.html') + '?' + query + (TWIN ? '&portrait' : '');
+const stageQuery = (query) => '?' + query + (TWIN ? '&portrait' : '');
 
 /** Opens a 1920×1080 (or 1080×1920 portrait) page on the episode and waits until fonts are loaded and pages are built. */
 export async function openStage(query, launchArgs = []) {
@@ -59,7 +95,10 @@ export async function openStage(query, launchArgs = []) {
     if (/\/pages\/p\w+\.js$/.test(u)) missing.push(path.basename(u, '.js'));
     else console.error('failed to load', u);
   });
-  await page.goto(pageUrl(query), { timeout: 120000 });
+  const { server, port } = LEGACY_ENGINE ? { server: null, port: 0 } : await serveStage();
+  const url = LEGACY_ENGINE ? pageUrl(query) : `http://127.0.0.1:${port}/index.html` + stageQuery(query);
+  if (server) server.unref();
+  await page.goto(url, { timeout: 120000 });
   if (missing.length) console.log(`pages with no visual yet (shown as a title): ${missing.join(' ')}`);
   const duration = await within(page.evaluate(() => window.__ready), 120_000, 'the film did not load in the browser in 2 minutes');
   return { browser, page, duration };
