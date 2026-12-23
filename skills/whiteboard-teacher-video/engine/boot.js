@@ -12,7 +12,7 @@
   const variant = !meta0.portrait && /[?&]portrait(&|=|$)/.test(location.search);
   const portrait = !!meta0.portrait || variant;
   window.STAGE = portrait
-    ? { w: 1080, h: 1920, portrait: true, area: { x0: 70, y0: 300, x1: 1010, y1: 1400 }, subs: 1420, title: { x: 70, y: 170 } }
+    ? { w: 1080, h: 1920, portrait: true, area: { x0: 110, y0: 300, x1: 970, y1: 1400 }, subs: 1420, title: { x: 110, y: 170 } }
     : { w: 1920, h: 1080, portrait: false, area: { x0: 140, y0: 180, x1: 1780, y1: 880 }, subs: 900, title: { x: 140, y: 78 } };
   const KIT = document.currentScript.src.replace(/boot\.js(\?.*)?$/, '');
   // browser libraries and fonts: the project's engine_modules/ link (where npm or pnpm actually installed them), named by

@@ -59,4 +59,4 @@ svg.ink { position: absolute; left: 0; top: 0; overflow: visible; }
 #frame.portrait { width: 1080px; height: 1920px; }
 #frame.portrait .hud::before { height: 300px; }
 #frame.portrait .subs { bottom: 320px; }
-#frame.portrait .subs span { max-width: 960px; font-size: 50px; }
+#frame.portrait .subs span { max-width: 860px; font-size: 50px; }
