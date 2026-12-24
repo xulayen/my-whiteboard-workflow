@@ -42,13 +42,11 @@
     // 鼻子（实心小黑鼻头，小巧）
     this.polygon([[cx - r * 0.10, cy + r * 0.18], [cx + r * 0.10, cy + r * 0.18], [cx, cy + r * 0.30]],
       { fill: 'ink', color: 'ink', sw: 2, at: at + 0.4, dur: 0.12 });
-    // 人中（极短，只负责把鼻子和嘴连上）
-    this.line(cx, cy + r * 0.30, cx, cy + r * 0.38, { color: 'ink', sw: 2.6, at: at + 0.44, dur: 0.1 });
-    // 嘴：标准的 ω 猫嘴——中心尖在鼻子正下方，两侧各一段下凹再上翘的小弧
-    this.curve([[cx, cy + r * 0.38], [cx - r * 0.11, cy + r * 0.58], [cx - r * 0.32, cy + r * 0.42]],
-      { color: 'ink', sw: 3.6, at: at + 0.46, dur: 0.16 });
-    this.curve([[cx, cy + r * 0.38], [cx + r * 0.11, cy + r * 0.58], [cx + r * 0.32, cy + r * 0.42]],
-      { color: 'ink', sw: 3.6, at: at + 0.50, dur: 0.16 });
+    // 嘴：一条独立的上扬笑弧（用 path 的 Q 画真弧，不用 curve——curve 会穿过控制点变成尖角）
+    this.path(
+      `M${cx - r * 0.30} ${cy + r * 0.37} Q${cx} ${cy + r * 0.74} ${cx + r * 0.30} ${cy + r * 0.37}`,
+      { color: 'ink', sw: 4, at: at + 0.46, dur: 0.18 }
+    );
     // 腮红
     this.ellipse(cx - r * 0.60, cy + r * 0.26, r * 0.26, r * 0.15, { fill: 'red', color: 'red', sw: 0, at: at + 0.55, dur: 0.15 });
     this.ellipse(cx + r * 0.60, cy + r * 0.26, r * 0.26, r * 0.15, { fill: 'red', color: 'red', sw: 0, at: at + 0.57, dur: 0.15 });
