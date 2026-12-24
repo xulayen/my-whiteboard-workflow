@@ -31,6 +31,28 @@ class ProjectStoreTests(unittest.TestCase):
         self.assertEqual(projects[0]["name"], "001-test")
         self.assertEqual(projects[0]["pageCount"], 1)
 
+    def test_discovers_project_nested_inside_collection(self):
+        nested = self.root / "012-资本与商业" / "三角套汇"
+        (nested / "pages").mkdir(parents=True)
+        (nested / "storyboard.json").write_text(
+            json.dumps({"title": "三角套汇", "pages": []}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        (nested / "script.js").write_text("const META = {};\n", encoding="utf-8")
+
+        projects = self.store.list_projects()
+        names = [project["name"] for project in projects]
+
+        self.assertIn("012-资本与商业/三角套汇", names)
+        self.assertEqual(
+            self.store.describe("012-资本与商业/三角套汇")["title"],
+            "三角套汇",
+        )
+
+    def test_nested_project_path_cannot_escape_workspace(self):
+        with self.assertRaises(ValueError):
+            self.store.project_dir("012-资本与商业/../../outside")
+
     def test_writes_storyboard_atomically_and_formats_json(self):
         self.store.write_file("001-test", "storyboard.json", '{"pages": []}')
         self.assertEqual(json.loads((self.project / "storyboard.json").read_text(encoding="utf-8")), {"pages": []})

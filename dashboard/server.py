@@ -14,7 +14,7 @@ from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 
 DASHBOARD_DIR = Path(__file__).resolve().parent
@@ -48,18 +48,28 @@ class ProjectStore:
 
     def list_projects(self) -> list[dict]:
         projects = []
-        for path in sorted(self.root.iterdir()):
-            if not path.is_dir() or path.name in {"skills", "dashboard"}:
+        excluded = {".git", "skills", "dashboard"}
+        for current, dirnames, _filenames in os.walk(self.root, topdown=True):
+            path = Path(current)
+            if path == self.root:
+                dirnames[:] = [name for name in dirnames if name not in excluded]
                 continue
-            if not ((path / "storyboard.json").is_file() or (path / "script.js").is_file()):
-                continue
-            projects.append(self.describe(path.name, include_content=False))
+            if (path / "storyboard.json").is_file() or (path / "script.js").is_file():
+                name = path.relative_to(self.root).as_posix()
+                projects.append(self.describe(name, include_content=False))
+                dirnames.clear()
+        projects.sort(key=lambda project: project["name"])
         return projects
 
     def project_dir(self, name: str) -> Path:
-        if not re.fullmatch(r"[\w.-]+", name, re.UNICODE):
+        normalized = name.replace("\\", "/")
+        parts = normalized.split("/")
+        if not parts or any(
+            part in {"", ".", ".."} or not re.fullmatch(r"[\w.-]+", part, re.UNICODE)
+            for part in parts
+        ):
             raise ValueError("项目名称不合法")
-        path = (self.root / name).resolve()
+        path = self.root.joinpath(*parts).resolve()
         if not is_relative_to(path, self.root) or not path.is_dir():
             raise FileNotFoundError(f"项目不存在: {name}")
         return path
@@ -84,7 +94,7 @@ class ProjectStore:
                     item["content"] = path.read_text(encoding="utf-8")
                 snap = project / "out" / "snap" / f"{path.stem}.jpg"
                 item["snapshot"] = (
-                    f"/media/{name}/out/snap/{path.stem}.jpg?v={snap.stat().st_mtime_ns}"
+                    f"/media/{quote(name, safe='')}/out/snap/{path.stem}.jpg?v={snap.stat().st_mtime_ns}"
                     if snap.is_file() else None
                 )
                 pages.append(item)
@@ -98,7 +108,7 @@ class ProjectStore:
                     "name": path.name,
                     "size": path.stat().st_size,
                     "updated": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
-                    "url": f"/media/{name}/out/{path.name}",
+                    "url": f"/media/{quote(name, safe='')}/out/{path.name}",
                 })
 
         audio_count = len(list((project / "audio").glob("*.wav"))) if (project / "audio").is_dir() else 0
@@ -710,6 +720,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urlparse(self.path)
             path = unquote(parsed.path)
+            raw_path = parsed.path
             query = parse_qs(parsed.query)
             if path == "/api/projects":
                 return self.json_response({"projects": STORE.list_projects()})
@@ -722,10 +733,11 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/tasks/"):
                 return self.json_response(TASKS.get(path.rsplit("/", 1)[-1]))
             if path.startswith("/media/"):
-                parts = path.split("/", 3)
-                if len(parts) != 4:
+                media_path = raw_path.removeprefix("/media/")
+                encoded_project, marker, relative = media_path.partition("/out/")
+                if not marker or not encoded_project or not relative:
                     raise FileNotFoundError("媒体路径无效")
-                return self.file_response(STORE.media_path(parts[2], parts[3]))
+                return self.file_response(STORE.media_path(unquote(encoded_project), f"out/{unquote(relative)}"))
             if path == "/" or path == "/index.html":
                 return self.file_response(WEB_DIR / "index.html", cache=False)
             if path.startswith("/static/"):
